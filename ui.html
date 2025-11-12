@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B+ Tree Visualizer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        .controls {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h2, h3 {
+            margin-top: 0;
+            color: #007bff;
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 8px;
+        }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.2s;
+        }
+        button:hover { background-color: #0056b3; }
+        .output-console {
+            margin-top: 20px;
+            background-color: #2b3035;
+            color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            min-height: 80px;
+            font-family: "Courier New", Courier, monospace;
+            white-space: pre-wrap;
+            font-size: 14px;
+        }
+        .visualization-container {
+            position: relative;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: auto;
+            min-height: 500px;
+        }
+        #pointer-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Allows clicking through the SVG to the nodes */
+            overflow: visible;
+        }
+        /* Tree Visualization Styles */
+        .tree {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 100%;
+            padding-bottom: 20px;
+        }
+        .level {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 60px;
+        }
+        .node {
+            display: flex;
+            border: 2px solid #333;
+            border-radius: 4px;
+            margin: 0 15px;
+            background-color: #e7f5ff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .leaf-node {
+             background-color: #d4edda;
+        }
+        .key {
+            padding: 10px 15px;
+            border-right: 1px solid #999;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .record {
+            padding: 8px;
+            border-right: 1px solid #999;
+            font-size: 12px;
+            text-align: left;
+        }
+        .record b {
+            color: #0056b3;
+        }
+        .key:last-child, .record:last-child {
+            border-right: none;
+        }
+        .record.found, .key.found {
+            background-color: #ffc107;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls">
+        <h2>B+ Tree Operations</h2>
+        <div class="form-group">
+            <label for="order">Order (Max Children)</label>
+            <input type="number" id="order" value="4" min="3">
+        </div>
+        <button onclick="initializeTree()">Initialize Tree</button>
+        <hr>
+        <h3>Insert Record</h3>
+        <div class="form-group">
+            <label for="roll-no">Roll No</label>
+            <input type="number" id="roll-no" placeholder="e.g., 8">
+        </div>
+        <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" placeholder="e.g., 'Alice'">
+        </div>
+        <div class="form-group">
+            <label for="age">Age</label>
+            <input type="number" id="age" placeholder="e.g., 21">
+        </div>
+        <div class="form-group">
+            <label for="marks">Marks</label>
+            <input type="number" id="marks" placeholder="e.g., 95">
+        </div>
+        <button onclick="insertRecord()">Insert Record</button>
+        <hr>
+        <h3>Search</h3>
+        <div class="form-group">
+            <label for="search-key">Roll No (Key)</label>
+            <input type="number" id="search-key" placeholder="Key to search">
+        </div>
+        <button onclick="searchKey()">Search</button>
+        
+        <div class="output-console" id="output-console">
+            Initialize your B+ Tree with a specific order.
+        </div>
+    </div>
+    <div class="visualization-container">
+        <h2>Tree Visualization</h2>
+        <div id="tree-display" class="tree"></div>
+        <svg id="pointer-svg"></svg>
+    </div>
+</div>
+
+<script>
+    let nodeCounter = 0;
+
+    class Node {
+        constructor(isLeaf, order) {
+            this.id = `node-${nodeCounter++}`;
+            this.isLeaf = isLeaf;
+            this.parent = null;
+            this.order = order;
+            
+            if (isLeaf) {
+                this.records = [];
+                this.next = null;
+            } else {
+                this.keys = [];
+                this.children = [];
+            }
+        }
+    }
+
+    class BPlusTree {
+        constructor(order) {
+            this.order = order;
+            this.root = new Node(true, this.order);
+        }
+
+        insert(record) {
+            const key = record.rollNo;
+            let leaf = this.findLeaf(key);
+            this.insertIntoLeaf(leaf, record);
+
+            if (leaf.records.length > this.order - 1) {
+                this.splitLeaf(leaf);
+            }
+        }
+        
+        findLeaf(key) {
+            let node = this.root;
+            while (!node.isLeaf) {
+                let i = 0;
+                while (i < node.keys.length && key >= node.keys[i]) {
+                    i++;
+                }
+                node = node.children[i];
+            }
+            return node;
+        }
+
+        insertIntoLeaf(leaf, record) {
+            leaf.records.push(record);
+            leaf.records.sort((a, b) => a.rollNo - b.rollNo);
+        }
+
+        splitLeaf(leaf) {
+            const midIndex = Math.ceil(this.order / 2);
+            const newLeaf = new Node(true, this.order);
+            newLeaf.records = leaf.records.splice(midIndex);
+
+            newLeaf.next = leaf.next;
+            leaf.next = newLeaf;
+            newLeaf.parent = leaf.parent;
+
+            const medianKey = newLeaf.records[0].rollNo;
+            this.insertIntoParent(leaf, medianKey, newLeaf);
+        }
+        
+        insertIntoParent(left, key, right) {
+            if (this.root === left) {
+                this.root = new Node(false, this.order);
+                this.root.keys = [key];
+                this.root.children = [left, right];
+                left.parent = this.root;
+                right.parent = this.root;
+                return;
+            }
+
+            const parent = left.parent;
+            const index = parent.children.indexOf(left);
+            
+            parent.keys.splice(index, 0, key);
+            parent.children.splice(index + 1, 0, right);
+            right.parent = parent;
+
+            if (parent.children.length > this.order) {
+                this.splitInternal(parent);
+            }
+        }
+
+        splitInternal(node) {
+            const midIndex = Math.floor(this.order / 2);
+            const newInternal = new Node(false, this.order);
+            
+            const medianKey = node.keys.splice(midIndex, 1)[0];
+            newInternal.keys = node.keys.splice(midIndex);
+            newInternal.children = node.children.splice(midIndex + 1);
+
+            newInternal.children.forEach(child => child.parent = newInternal);
+            newInternal.parent = node.parent;
+
+            this.insertIntoParent(node, medianKey, newInternal);
+        }
+    }
+
+    let bPlusTree;
+
+    function log(message) {
+        document.getElementById('output-console').innerText = message;
+    }
+
+    function initializeTree() {
+        const order = parseInt(document.getElementById('order').value);
+        if (order < 3) {
+            log("Error: Order must be 3 or greater.");
+            return;
+        }
+        bPlusTree = new BPlusTree(order);
+        log(`B+ Tree initialized with order ${order}.`);
+        renderTree();
+    }
+
+    function insertRecord() {
+        if (!bPlusTree) { log("Please initialize the tree first."); return; }
+        
+        const rollNo = parseInt(document.getElementById('roll-no').value);
+        if (isNaN(rollNo)) { log("Error: Roll No is required and must be a number."); return; }
+
+        const record = {
+            rollNo,
+            name: document.getElementById('name').value || 'N/A',
+            age: parseInt(document.getElementById('age').value) || 0,
+            marks: parseInt(document.getElementById('marks').value) || 0,
+        };
+
+        bPlusTree.insert(record);
+        log(`Inserted record for Roll No: ${rollNo}`);
+        renderTree();
+        document.getElementById('roll-no').value = '';
+        document.getElementById('name').value = '';
+        document.getElementById('age').value = '';
+        document.getElementById('marks').value = '';
+    }
+    
+    function searchKey() {
+        const key = parseInt(document.getElementById('search-key').value);
+        if (!bPlusTree || isNaN(key)) { log("Please initialize tree and enter a key."); return; }
+        
+        const leaf = bPlusTree.findLeaf(key);
+        const record = leaf.records.find(r => r.rollNo === key);
+        
+        if (record) {
+            log(`Found Record: \nRoll No: ${record.rollNo}\nName: ${record.name}\nAge: ${record.age}\nMarks: ${record.marks}`);
+            renderTree(key);
+        } else {
+            log(`Key ${key} not found.`);
+            renderTree();
+        }
+    }
+
+    function renderTree(highlightKey = null) {
+        const display = document.getElementById('tree-display');
+        const svg = document.getElementById('pointer-svg');
+        display.innerHTML = '';
+        svg.innerHTML = '';
+
+        if (!bPlusTree || !bPlusTree.root || (bPlusTree.root.isLeaf && bPlusTree.root.records.length === 0)) {
+            display.innerHTML = '<p>Your B+ Tree is currently empty.</p>';
+            return;
+        }
+        
+        const queue = [{ node: bPlusTree.root, level: 0 }];
+        const levels = [[]];
+        const allNodes = [];
+
+        while(queue.length > 0) {
+            const { node, level } = queue.shift();
+            if (!levels[level]) levels[level] = [];
+            levels[level].push(node);
+            allNodes.push(node);
+            
+            if (!node.isLeaf) {
+                node.children.forEach(child => queue.push({ node: child, level: level + 1 }));
+            }
+        }
+        
+        levels.forEach(levelNodes => {
+            const levelDiv = document.createElement('div');
+            levelDiv.className = 'level';
+            levelNodes.forEach(node => {
+                const nodeDiv = document.createElement('div');
+                nodeDiv.className = node.isLeaf ? 'node leaf-node' : 'node';
+                nodeDiv.id = node.id;
+
+                if (node.isLeaf) {
+                    node.records.forEach(rec => {
+                        const recDiv = document.createElement('div');
+                        recDiv.className = 'record';
+                        if (rec.rollNo === highlightKey) recDiv.classList.add('found');
+                        recDiv.innerHTML = `<b>${rec.rollNo}*</b><br/>${rec.name}<br/>${rec.age}, ${rec.marks}`;
+                        nodeDiv.appendChild(recDiv);
+                    });
+                } else {
+                    node.keys.forEach(key => {
+                        const keyDiv = document.createElement('div');
+                        keyDiv.className = 'key';
+                        if (key === highlightKey) keyDiv.classList.add('found');
+                        keyDiv.innerText = key;
+                        nodeDiv.appendChild(keyDiv);
+                    });
+                }
+                levelDiv.appendChild(nodeDiv);
+            });
+            display.appendChild(levelDiv);
+        });
+        
+        // Use a short timeout to let the browser render the nodes first
+        setTimeout(() => drawPointers(allNodes, svg), 50);
+    }
+
+    function drawPointers(nodes, svg) {
+        const containerRect = svg.parentElement.getBoundingClientRect();
+        
+        nodes.forEach(node => {
+            const parentEl = document.getElementById(node.id);
+            if (!parentEl) return;
+            const parentRect = parentEl.getBoundingClientRect();
+            const pX = parentRect.left - containerRect.left + parentRect.width / 2;
+            const pY = parentRect.top - containerRect.top + parentRect.height;
+            
+            if (!node.isLeaf) { // Parent-to-child pointers
+                node.children.forEach((child, index) => {
+                    const childEl = document.getElementById(child.id);
+                    if (!childEl) return;
+                    const childRect = childEl.getBoundingClientRect();
+                    const cX = childRect.left - containerRect.left + childRect.width / 2;
+                    const cY = childRect.top - containerRect.top;
+                    
+                    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+                    line.setAttribute('x1', pX);
+                    line.setAttribute('y1', pY);
+                    line.setAttribute('x2', cX);
+                    line.setAttribute('y2', cY);
+                    line.setAttribute('stroke', '#333');
+                    line.setAttribute('stroke-width', '2');
+                    svg.appendChild(line);
+                });
+            } else { // Sequential leaf pointers
+                if (node.next) {
+                    const nextEl = document.getElementById(node.next.id);
+                    if (!nextEl) return;
+                    const nextRect = nextEl.getBoundingClientRect();
+                    const startX = parentRect.right - containerRect.left;
+                    const startY = parentRect.top - containerRect.top + parentRect.height / 2;
+                    const endX = nextRect.left - containerRect.left;
+                    const endY = nextRect.top - containerRect.top + nextRect.height / 2;
+                    
+                    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+                    const curve = `M ${startX},${startY} C ${startX + 30},${startY} ${endX - 30},${endY} ${endX},${endY}`;
+                    path.setAttribute('d', curve);
+                    path.setAttribute('stroke', '#007bff');
+                    path.setAttribute('stroke-width', '2');
+                    path.setAttribute('fill', 'none');
+                    svg.appendChild(path);
+                }
+            }
+        });
+    }
+    
+    // Initialize on load
+    initializeTree();
+</script>
+
+</body>
+</html>

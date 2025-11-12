@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B+ Tree Visualizer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+        .controls {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .visualization {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            min-height: 400px;
+            overflow-x: auto;
+        }
+        h2 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .output-console {
+            margin-top: 20px;
+            background-color: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            min-height: 100px;
+            font-family: "Courier New", Courier, monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls">
+        <h2>B+ Tree Operations</h2>
+        <div class="form-group">
+            <label for="max-internal">Max Children (Internal Nodes)</label>
+            <input type="number" id="max-internal" value="4">
+        </div>
+        <div class="form-group">
+            <label for="max-leaf">Max Keys (Leaf Nodes)</label>
+            <input type="number" id="max-leaf" value="3">
+        </div>
+        <hr>
+        <h3>Insert Record</h3>
+        <div class="form-group">
+            <label for="roll-no">Roll No</label>
+            <input type="number" id="roll-no" placeholder="e.g., 101">
+        </div>
+        <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" placeholder="e.g., John Doe">
+        </div>
+        <div class="form-group">
+            <label for="age">Age</label>
+            <input type="number" id="age" placeholder="e.g., 20">
+        </div>
+        <div class="form-group">
+            <label for="marks">Marks</label>
+            <input type="number" id="marks" placeholder="e.g., 95">
+        </div>
+        <button onclick="insertRecord()">Insert</button>
+        <hr>
+        <h3>Search / Delete</h3>
+        <div class="form-group">
+            <label for="search-key">Key (Roll No)</label>
+            <input type="number" id="search-key" placeholder="e.g., 101">
+        </div>
+        <button onclick="searchRecord()">Search</button>
+        <br><br>
+        <button onclick="deleteRecord()" style="background-color: #dc3545;">Delete</button>
+        
+        <div class="output-console" id="output-console">
+            Welcome! Initialize your B+ Tree.
+        </div>
+    </div>
+    <div class="visualization">
+        <h2>Tree Visualization</h2>
+        <div id="tree-display">
+            <!-- The B+ Tree will be rendered here -->
+            <p>Your B+ Tree is currently empty.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Mock B+ Tree to demonstrate UI functionality
+    let bPlusTree = {
+        root: null,
+        maxInternal: 4,
+        maxLeaf: 3,
+        records: {}
+    };
+
+    function log(message) {
+        document.getElementById('output-console').innerText = message;
+    }
+
+    function insertRecord() {
+        const rollNo = parseInt(document.getElementById('roll-no').value);
+        const name = document.getElementById('name').value;
+        const age = parseInt(document.getElementById('age').value);
+        const marks = parseInt(document.getElementById('marks').value);
+
+        if (isNaN(rollNo) || !name || isNaN(age) || isNaN(marks)) {
+            log("Error: Please fill in all fields.");
+            return;
+        }
+
+        bPlusTree.records[rollNo] = { name, age, marks };
+        log(`Success: Inserted record for Roll No: ${rollNo}`);
+        // In a real application, you would now update the B+ Tree structure
+        // and re-render the visualization.
+        renderTree();
+    }
+
+    function searchRecord() {
+        const key = parseInt(document.getElementById('search-key').value);
+        if (isNaN(key)) {
+            log("Error: Please enter a valid key to search.");
+            return;
+        }
+
+        if (bPlusTree.records[key]) {
+            const record = bPlusTree.records[key];
+            log(`Found: Roll No: ${key}, Name: ${record.name}, Age: ${record.age}, Marks: ${record.marks}`);
+        } else {
+            log(`Not Found: No record with Roll No: ${key}`);
+        }
+    }
+
+    function deleteRecord() {
+        const key = parseInt(document.getElementById('search-key').value);
+        if (isNaN(key)) {
+            log("Error: Please enter a valid key to delete.");
+            return;
+        }
+
+        if (bPlusTree.records[key]) {
+            delete bPlusTree.records[key];
+            log(`Success: Deleted record with Roll No: ${key}`);
+            renderTree();
+        } else {
+            log(`Not Found: No record with Roll No: ${key} to delete.`);
+        }
+    }
+
+    function renderTree() {
+        const display = document.getElementById('tree-display');
+        const keys = Object.keys(bPlusTree.records).map(Number).sort((a, b) => a - b);
+        
+        if (keys.length === 0) {
+            display.innerHTML = '<p>Your B+ Tree is currently empty.</p>';
+            return;
+        }
+
+        let html = '<h3>Sequential Display (Leaf Nodes)</h3><div style="display: flex; flex-wrap: wrap; gap: 10px;">';
+        keys.forEach(key => {
+            html += `<div style="border: 1px solid #007bff; padding: 10px; border-radius: 4px;">${key}</div>`;
+        });
+        html += '</div>';
+
+        display.innerHTML = html;
+    }
+
+</script>
+
+</body>
+</html>
